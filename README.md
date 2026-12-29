@@ -1,16 +1,57 @@
-# CoCoA: A Color Cue-guided Adaptive Cropping Framework for Fine-grained Perception in MLLMs
+<p align="center">
+  <img src="assets/cocoa.svg" width="100%" alt="CoCoA — training-free visual search through color-guided cropping">
+</p>
 
-**Jihoon Park**¹† · **Junwoo Ha**²† · **Eunhong Park**¹ · **Ha Young Kim**¹*
+<h2 align="center">A Color Cue-guided Adaptive Cropping Framework<br>for Fine-grained Perception in MLLMs</h2>
 
-¹ Graduate School of Information, Yonsei University<br>
-² Department of AI, Yonsei University<br>
-† Equal contribution · * Corresponding author
+<p align="center">
+  <strong>Jihoon Park</strong><sup>1,†</sup> &nbsp; · &nbsp; <strong>Junwoo Ha</strong><sup>2,†</sup> &nbsp; · &nbsp; Eunhong Park<sup>1</sup> &nbsp; · &nbsp; Ha Young Kim<sup>1,*</sup><br>
+  <sup>1</sup> Graduate School of Information &nbsp; · &nbsp; <sup>2</sup> Department of AI &nbsp; · &nbsp; Yonsei University<br>
+  <sub>† Equal contribution &nbsp; · &nbsp; * Corresponding author</sub>
+</p>
 
-[**SSRN preprint**](https://ssrn.com/abstract=7112253) · [Method](#method) · [Results](#results) · [Environment](#environment) · [Windows setup](#windows-setup) · [Evaluation](#evaluation) · [Citation](#citation)
+<p align="center">
+  <a href="https://ssrn.com/abstract=7112253"><img alt="Paper on SSRN" src="https://img.shields.io/badge/Paper-SSRN-cc5421?style=flat-square"></a>
+  <a href="#environment"><img alt="Python 3.10" src="https://img.shields.io/badge/Python-3.10-36668a?style=flat-square"></a>
+  <a href="#environment"><img alt="PyTorch 2.1.2" src="https://img.shields.io/badge/PyTorch-2.1.2-b8482b?style=flat-square"></a>
+</p>
 
-What color is the hat? Resizing a street scene to a single vision input can erase the detail needed to answer. CoCoA finds candidate regions at the original resolution, ranks them against the question and asks the multimodal model to verify the most promising crops.
+<p align="center">
+  <a href="#results">Results</a> &nbsp; · &nbsp; <a href="#method">Method</a> &nbsp; · &nbsp; <a href="#examples">Examples</a> &nbsp; · &nbsp; <a href="#environment">Setup</a> &nbsp; · &nbsp; <a href="#windows-setup">Windows</a> &nbsp; · &nbsp; <a href="#evaluation">Evaluation</a> &nbsp; · &nbsp; <a href="#citation">Citation</a>
+</p>
 
-![A hat in a street scene illustrates fixed cropping and CoCoA's adaptive search](assets/Fig1.webp)
+**What color is the hat?** At 336 × 336 pixels, the hat almost disappears. CoCoA groups nearby patches by color at the original resolution, then uses the question to decide which crops the model should inspect.
+
+![Fixed crops miss the white hat. CoCoA ranks a crop containing the person and verifies it before answering.](assets/Fig1.webp)
+
+> On V* Bench, LLaVA-v1.5-7B with CoCoA used **78.43% fewer forward passes** than Zoom Eye (88.45 → 19.08) while improving accuracy by **3.67 percentage points** (76.96% → 80.63%).
+
+## Results
+
+**Accuracy (%) and mean forward passes (FPs)** from [Table 1 of the preprint](https://ssrn.com/abstract=7112253). These values have not been independently reproduced with this checkout.
+
+| Backbone | Method | V* ↑ | V* FPs ↓ | HR 4K ↑ | HR 8K ↑ |
+|:--|:--|--:|--:|--:|--:|
+| LLaVA-v1.5-7B | Zoom Eye | 76.96 | 88.45 | 49.63 | 47.88 |
+| | **CoCoA** | **80.63** | **19.08** | **50.25** | **49.50** |
+| LLaVA-OV-7B | Zoom Eye | 87.96 | 78.14 | 70.25 | 69.25 |
+| | **CoCoA** | **92.15** | **27.86** | **73.00** | **70.25** |
+
+<details>
+<summary>View localization scores and forward-pass counts for all three benchmarks</summary>
+
+| Backbone | Method | V* Cover ↑ | V* IoU ↑ | HR 4K FPs ↓ | HR 8K FPs ↓ |
+|:--|:--|--:|--:|--:|--:|
+| LLaVA-v1.5-7B | Zoom Eye | 47.35 | 3.72 | 98.23 | 124.28 |
+| | **CoCoA** | **80.82** | **8.35** | **28.41** | **23.11** |
+| LLaVA-OV-7B | Zoom Eye | 59.56 | 1.92 | 77.56 | 100.00 |
+| | **CoCoA** | **84.23** | **7.96** | **33.98** | **39.72** |
+
+![Comparison across accuracy, localization and forward passes](assets/Fig2.webp)
+
+The runner records one call per top-level forward or generation request. It excludes forward calls nested inside generation. This is not a token count or a latency measurement.
+
+</details>
 
 ## Method
 
@@ -18,23 +59,17 @@ What color is the hat? Resizing a street scene to a single vision input can eras
 
 1. **Propose regions.** [CoVEx](CoCoA/cocoa_utils.py) groups neighboring patches by color in Lab space and merges candidate boxes.
 2. **Identify targets.** The [language model](CoCoA/cocoa_model.py) uses in-context examples to extract objects from the question.
-3. **Rank and verify.** [RaViT](CoCoA/cocoa.py) scores crops with CLIP, then checks object visibility in ranked order.
+3. **Rank and verify.** [The ranking module](CoCoA/cocoa.py) scores crops with CLIP, then checks object visibility in ranked order.
 4. **Answer.** The model uses a selected crop or combines the scene with local views.
 
-## Results
+## Examples
 
-V* Bench results from Figure 2 and Table 1 of the preprint. The values below have not been independently reproduced with this checkout.
+<details>
+<summary>Compare single-object and multi-object predictions from both backbones</summary>
 
-| Backbone | Method | Overall ↑ | FPs ↓ | Cover ↑ |
-|---|---|---:|---:|---:|
-| LLaVA-v1.5-7B | Zoom Eye | 76.96 | 88.45 | 47.35 |
-| | **CoCoA** | **80.63** | **19.08** | **80.82** |
-| LLaVA-OV-7B | Zoom Eye | 87.96 | 78.14 | 59.56 |
-| | **CoCoA** | **92.15** | **27.86** | **84.23** |
+![Single-object and multi-object examples with LLaVA-v1.5 and OneVision](assets/qualitative.png)
 
-![Comparison across accuracy, localization and forward passes](assets/Fig2.webp)
-
-The runner records one call per top-level forward or generation request. It excludes forward calls nested inside generation. This is not a token count or a latency measurement.
+</details>
 
 ## Environment
 
@@ -48,7 +83,10 @@ The manuscript used an NVIDIA A100 80 GB. The CPU tests do not establish the mem
 
 ### Windows setup
 
-**Native PowerShell · scoring only.** Install Git and Python 3.10 with the Python launcher. Run the following in a new working directory. Calling the interpreter directly avoids changing the PowerShell execution policy.
+<details>
+<summary>Native PowerShell · check scoring without a GPU</summary>
+
+Install Git and Python 3.10 with the Python launcher. Run the following in a new working directory. Calling the interpreter directly avoids changing the PowerShell execution policy.
 
 ```powershell
 git clone https://github.com/ziihun/CoCoA.git
@@ -60,7 +98,12 @@ py -3.10 -m venv .venv
 
 Expected output is `vstar OK` and `hr-bench OK`.
 
-**Windows via WSL2 · full pipeline.** Install an NVIDIA driver on Windows for GPU runs. In Administrator PowerShell, install Ubuntu if needed, restart when prompted, then verify the distribution uses version 2.
+</details>
+
+<details>
+<summary>Windows via WSL2 · set up Ubuntu for inference</summary>
+
+Install an NVIDIA driver on Windows for GPU runs. In Administrator PowerShell, install Ubuntu if needed, restart when prompted, then verify the distribution uses version 2.
 
 ```powershell
 wsl --install -d Ubuntu-22.04
@@ -80,9 +123,11 @@ nvidia-smi  # required only for GPU evaluation
 
 Continue with the Linux commands below. See [Microsoft WSL setup](https://learn.microsoft.com/windows/wsl/install) and [NVIDIA CUDA on WSL](https://docs.nvidia.com/cuda/wsl-user-guide/index.html).
 
+</details>
+
 ### Linux and WSL2
 
-Start with Git and Python 3.10. For a private checkout, authenticate with GitHub first.
+Start with Git and Python 3.10.
 
 ```bash
 git clone https://github.com/ziihun/CoCoA.git
@@ -140,6 +185,9 @@ bash scripts/evaluate.sh hr-bench_8k models/llava-onevision-qwen2-7b-si data
 
 Each evaluation writes a distinct JSONL file under `outputs/` and prints scores. Table A.1 presets are selected automatically. Explicit CLI values override the corresponding columns.
 
+<details>
+<summary>Show the six paper presets and implementation notes</summary>
+
 | Backbone | Split | Patch | Cluster | Merge | Expansion | Confidence |
 |---|---|---:|---:|---:|---:|---:|
 | LLaVA-v1.5 | V* | 8 | 4 | 12 | 5 | 0.7 |
@@ -151,9 +199,7 @@ Each evaluation writes a distinct JSONL file under `outputs/` and prints scores.
 
 **Implementation notes.** The runner averages Lab values during merging by default. Use `--rgb-pooling` to average RGB before conversion. Each target is ranked against the original proposal set. If no candidate exceeds the threshold, the highest-confidence crop is used. If no target or crop exists, the runner uses the full image and records `fallback_global`. The corrected neighbor indexing and independent ranking can change predictions relative to the archived code. MME-RealWorld-Lite prompt examples were absent from the archive and that split is excluded.
 
-## Qualitative examples
-
-![Single-object and multi-object examples with LLaVA-v1.5 and OneVision](assets/qualitative.png)
+</details>
 
 ## Acknowledgments
 
