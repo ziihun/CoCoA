@@ -23,11 +23,11 @@ class CoCoA(ABC):
         disable_torch_init()
         self.device = device
         self.dtype = torch_dtype
-        self.tokenizer = AutoTokenizer.from_pretrained(model_path, use_fast=False, padding_size=padding_side)
+        self.tokenizer = AutoTokenizer.from_pretrained(model_path, use_fast=False, padding_side=padding_side)
         self.tokenizer.padding_side = padding_side
         print("padding side:", self.tokenizer.padding_side)
         
-        if "qwen" in model_path:
+        if conv_type == "qwen_1_5":
             self.model = LlavaQwenForCausalLM.from_pretrained(
                 model_path,
                 low_cpu_mem_usage=True,
@@ -47,6 +47,8 @@ class CoCoA(ABC):
             )
         print("model:", type(self.model))
         self.model.config.tokenizer_padding_side = padding_side
+        if not getattr(self.model.config, "image_aspect_ratio", None):
+            self.model.config.image_aspect_ratio = "pad"
         self.model.to(self.device)
 
         vision_tower = self.model.get_vision_tower()
@@ -144,7 +146,7 @@ class CoCoA(ABC):
         prompt = self.get_prompt_from_qs(qs)
 
         best_crop, best_bbox = None, None
-        best_conf = -1.0
+        best_conf = float("-inf")
 
         for idx, (img, bbox) in enumerate(zip(image_list, bboxes)):
             image_tensor, image_sizes = self.process_image_list_to_tensor([img])
@@ -200,6 +202,7 @@ class CoCoA(ABC):
         
         output_ids = self.model.generate(
                 input_ids,
+                attention_mask=torch.ones_like(input_ids),
                 images=image_tensor,
                 image_sizes=image_sizes,
                 do_sample=False,
@@ -279,6 +282,7 @@ class CoCoA(ABC):
 
         output_ids = self.model.generate(
             input_ids,
+            attention_mask=torch.ones_like(input_ids),
             images=None,
             do_sample=False,
             temperature=0,
@@ -344,7 +348,7 @@ class CoCoAModelGlobalLocal(CoCoA):
                 "answering_prompt": "Question: {}\nCould you answer the question based on the the available visual information? Answer Yes or No.",
             },
             "zoom":{
-                "pre_information": f"{DEFAULT_IMAGE_TOKEN}\nThis is the main image, and the section enclosed by the {BOX_COLOR} rectangle is the focus region.\n{DEFAULT_IMAGE_TOKEN}\nThis is the zoomed-in view of the focus region.\n",
+                "pre_information": f"{DEFAULT_IMAGE_TOKEN}\nThis is the main image, and the section enclosed by the red rectangle is the focus region.\n{DEFAULT_IMAGE_TOKEN}\nThis is the zoomed-in view of the focus region.\n",
                 "latent_prompt": "According to your common sense knowledge and the content of the zoomed-in view, along with its location in the image, is it possible to find a {} by further zooming in the current view? Answer Yes or No and tell the reason.",
                 "existence_prompt": "Is there a {} in the zoomed-in view? Answer Yes or No.",
                 "answering_prompt": "Question: {}\nCould you answer the question based on the the available visual information? Answer Yes or No.",

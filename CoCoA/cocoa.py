@@ -10,6 +10,8 @@ from CoCoA.cocoa_utils import *
 
 def covex(img, config, device):
 
+    if min(img.size) < config.patch_size:
+        return []
     rgb = np.array(img)
     
     patch_means_rgb = compute_patch_means(rgb, patch_size=config.patch_size)
@@ -42,31 +44,12 @@ def ravit(model, args, bboxes, images, obj, device):
     
     clip_sorted_results = {}
     
-    if len(obj) == 1:
-        single_obj = obj[0]
-        crops, bboxes, scores = clip_rank_crops(
-            images, bboxes, single_obj, 
-            model.clip_model, model.clip_processor, device,
-            top_k=args.top_k, batch_size=args.clip_batch_size
+    for target in obj:
+        crops, ranked, scores = clip_rank_crops(
+            images, bboxes, target, model.clip_model, model.clip_processor,
+            device, top_k=args.top_k, batch_size=args.clip_batch_size
         )
-        clip_sorted_results[single_obj] = {
-            "crops": crops,
-            "bboxes": bboxes,
-            "scores": scores
-        }
-    else:
-        for single_obj in obj:
-            crops, bboxes, scores = clip_rank_crops(
-                images, bboxes, single_obj, 
-                model.clip_model, model.clip_processor, device,
-                top_k=args.top_k, batch_size=args.clip_batch_size
-            )
-            
-            clip_sorted_results[single_obj] = {
-                "crops": crops,
-                "bboxes": bboxes,
-                "scores": scores
-            }
+        clip_sorted_results[target] = dict(crops=crops, bboxes=ranked, scores=scores)
 
     best_results = []
         
@@ -130,7 +113,7 @@ def get_cocoa_response(
 
     image_list = []
     
-    if not best_crop and getattr(args, "fallback_global", False):
+    if not best_crop:
         image_list = [global_image]
         annotation["fallback_global"] = True
     elif args.onevision_stratege:

@@ -11,6 +11,11 @@ esac
 for f in "$model/config.json" "$data/$bench/annotation_$bench.json"; do
   [[ -f "$f" ]] || { echo "Missing $f" >&2; exit 1; }
 done
+for flag in "$@"; do
+  if [[ "$flag" == --check-only ]]; then
+    exec python -m CoCoA.eval.perform_cocoa --benchmark "$bench" --model-path "$model" --annotation_path "$data" "$@"
+  fi
+done
 mkdir -p outputs
 out=$(mktemp "outputs/$bench.XXXXXXXX.jsonl")
 echo "Predictions: $out"

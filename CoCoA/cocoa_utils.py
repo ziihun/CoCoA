@@ -105,7 +105,7 @@ def precompute_deltaE_maps_batch(patch_means, device=None):
     dE_maps = {}
 
     for (dy, dx), shift in directions.items():
-        shifted = torch.roll(Lab, shifts=(dy, dx), dims=(0, 1))
+        shifted = torch.roll(Lab, shifts=(-dy, -dx), dims=(0, 1))
 
         dE = ciede2000_torch(
             Lab[..., 0], Lab[..., 1], Lab[..., 2],
@@ -225,7 +225,7 @@ def merge_bboxes_graph_by_color_similarity(
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    if config.rgb_pooling:
+    if getattr(config, "rgb_pooling", False):
         def bbox_mean_lab(b):
             x1, y1, x2, y2 = map(int, b)
             region = rgb[y1:y2, x1:x2]
