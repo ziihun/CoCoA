@@ -1,0 +1,19 @@
+llava @ git+https://github.com/om-ai-lab/ZoomEye.git@ef0daf45ebe0e2ee8e6940e17a5e131be02c7350
+transformers @ git+https://github.com/huggingface/transformers.git@1c39974a4c4036fd641bc1191cc32799f85715a4
+torch==2.1.2
+torchvision==0.16.2
+numpy==1.26.4
+accelerate==0.29.3
+peft==0.4.0
+spacy==3.7.6
+scikit-image==0.22.0
+huggingface-hub==0.23.4
+pillow
+tqdm
+sentencepiece
+einops==0.6.1
+einops-exts
+timm==0.9.12
+open-clip-torch
+shortuuid
+protobuf
